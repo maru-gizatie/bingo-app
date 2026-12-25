@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Create printable bingo cards and run a live caller.">
+  <title>Bingo</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="/"><span aria-hidden="true">🎱</span> <span data-i18n="appName">Bingo</span></a>
+    <div class="header-right">
+      <span id="live-status" class="live" hidden></span>
+      <button type="button" id="lang-toggle" class="btn ghost" lang="am">አማርኛ</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+
+    <!-- ============ HOST VIEW ============ -->
+    <div id="view-host" hidden>
+      <section id="join-section" class="card-panel" aria-labelledby="join-h">
+        <h2 id="join-h" data-i18n="joinTitle">Join with code</h2>
+        <form id="join-form" class="row" novalidate>
+          <div class="field grow">
+            <label for="join-code" data-i18n="joinLabel">Game code</label>
+            <input id="join-code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          </div>
+          <button type="submit" class="btn primary" data-i18n="joinBtn">Join</button>
+        </form>
+      </section>
+
+      <section id="resume-section" class="card-panel" aria-labelledby="resume-h" hidden>
+        <h2 id="resume-h" data-i18n="resumeTitle">Your saved game</h2>
+        <p id="resume-text"></p>
+        <button type="button" id="resume-btn" class="btn primary" data-i18n="resumeBtn">Resume game</button>
+      </section>
+
+      <section id="create-section" class="card-panel" aria-labelledby="create-h">
+        <h2 id="create-h" data-i18n="createTitle">Create a new game</h2>
+        <form id="create-form" novalidate>
+          <div class="field">
+            <label for="f-title" data-i18n="fTitle">Title</label>
+            <input id="f-title" type="text" maxlength="80" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-subtitle" data-i18n="fSubtitle">Subtitle (optional)</label>
+            <input id="f-subtitle" type="text" maxlength="120" autocomplete="off">
+          </div>
+
+          <fieldset class="field">
+            <legend data-i18n="fMode">Game type</legend>
+            <div class="segmented">
+              <input type="radio" name="mode" id="mode-numbers" value="numbers" checked>
+              <label for="mode-numbers" data-i18n="modeNumbers">Numbers</label>
+              <input type="radio" name="mode" id="mode-words" value="words">
+              <label for="mode-words" data-i18n="modeWords">Words</label>
+            </div>
+          </fieldset>
+
+          <div id="numbers-fields" class="field">
+            <label for="f-range" data-i18n="fRange">Highest number (1–999)</label>
+            <input id="f-range" type="number" min="1" max="999" value="75" inputmode="numeric">
+          </div>
+
+          <div id="words-fields" class="field" hidden>
+            <label for="f-items" data-i18n="fItems">Words (one per line, up to 200)</label>
+            <textarea id="f-items" rows="8" spellcheck="false"></textarea>
+            <p id="items-info" class="hint" aria-live="polite"></p>
+          </div>
+
+          <div class="row">
+            <div class="field grow">
+              <label for="f-grid" data-i18n="fGrid">Card size</label>
+              <select id="f-grid">
+                <option value="3">3 × 3</option>
+                <option value="4">4 × 4</option>
+                <option value="5" selected>5 × 5</option>
+              </select>
+            </div>
+            <div class="field grow">
+              <label for="f-count" data-i18n="fCount">Number of cards (1–50)</label>
+              <input id="f-count" type="number" min="1" max="50" value="10" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="field check">
+            <input id="f-free" type="checkbox" checked>
+            <label for="f-free" data-i18n="fFree">Free center square</label>
+          </div>
+
+          <ul id="form-hints" class="hints" aria-live="polite"></ul>
+
+          <button type="submit" id="create-btn" class="btn primary wide" data-i18n="createBtn">Create game</button>
+        </form>
+      </section>
+
+      <section id="game-section" aria-labelledby="g-title" hidden>
+        <div class="game-head card-panel">
+          <h2 id="g-title"></h2>
+          <p id="g-subtitle" class="muted"></p>
+          <p><span data-i18n="gameCode">Game code</span>: <strong id="g-code" class="code"></strong></p>
+          <p><span data-i18n="shareLink">Player link</span>: <a id="g-link" href="/"></a>
+            <button type="button" id="copy-link" class="btn ghost" data-i18n="copy">Copy</button></p>
+          <p class="muted" data-i18n="hostTokenNote">Your host key is shown only once and is saved in this browser. Keep it private.</p>
+          <p><span data-i18n="hostToken">Host key</span>: <code id="g-token" class="token"></code>
+            <button type="button" id="copy-token" class="btn ghost" data-i18n="copy">Copy</button></p>
+        </div>
+
+        <aside class="caller card-panel" aria-labelledby="caller-h">
+          <h3 id="caller-h" data-i18n="caller">Caller</h3>
+          <div id="current-value" class="current empty" role="status" aria-live="polite" aria-atomic="true">—</div>
+          <p id="remaining" class="muted"></p>
+          <div class="row">
+            <button type="button" id="btn-call" class="btn primary grow" data-i18n="callNext">Call next</button>
+            <button type="button" id="btn-reset" class="btn" data-i18n="reset">Reset</button>
+          </div>
+          <div class="field check">
+            <input id="speak-toggle" type="checkbox">
+            <label for="speak-toggle" data-i18n="speak">Enable voice</label>
+          </div>
+          <div class="voice-panel">
+            <div class="field">
+              <label for="voice-volume" data-i18n="voiceVolume">Volume</label>
+              <div class="range-row">
+                <input id="voice-volume" type="range" min="0" max="1" step="0.05" value="1">
+                <output id="voice-volume-out" for="voice-volume">100%</output>
+              </div>
+            </div>
+            <div class="field">
+              <label for="voice-rate" data-i18n="voiceSpeed">Speech speed</label>
+              <div class="range-row">
+                <input id="voice-rate" type="range" min="0.5" max="2" step="0.1" value="1">
+                <output id="voice-rate-out" for="voice-rate">1.0×</output>
+              </div>
+            </div>
+            <button type="button" id="btn-repeat" class="btn" data-i18n="repeatLast" disabled>Repeat last number</button>
+          </div>
+          <p class="hint" data-i18n="spaceHint">Tip: press Space to call the next value.</p>
+          <h4 data-i18n="lastFive">Last five</h4>
+          <ol id="last-five" class="chips"></ol>
+          <h4 data-i18n="allCalls">All calls</h4>
+          <ol id="all-calls" class="chips"></ol>
+        </aside>
+
+        <div class="actions row">
+          <button type="button" id="btn-print" class="btn primary" data-i18n="print">Print cards</button>
+          <button type="button" id="btn-download" class="btn" data-i18n="downloadKey">Download answer key (.txt)</button>
+          <button type="button" id="btn-delete" class="btn danger" data-i18n="deleteGame">Delete game</button>
+        </div>
+
+        <h3 class="cards-heading" data-i18n="cardsPreview">Cards</h3>
+        <div id="cards-list" class="cards-list"></div>
+      </section>
+    </div>
+
+    <!-- ============ PLAYER VIEW ============ -->
+    <div id="view-player" hidden>
+      <section class="card-panel" aria-labelledby="p-title">
+        <h2 id="p-title"></h2>
+        <p id="p-subtitle" class="muted"></p>
+        <form id="card-form" class="row" novalidate>
+          <div class="field grow">
+            <label for="card-number" data-i18n="cardNumber">Your card number</label>
+            <input id="card-number" type="number" min="1" inputmode="numeric">
+          </div>
+          <button type="submit" class="btn primary" data-i18n="showCard">Show card</button>
+        </form>
+        <p id="p-hint" class="hint"></p>
+      </section>
+
+      <div id="banner" class="banner" role="status" aria-live="assertive"></div>
+
+      <section class="card-panel" aria-labelledby="p-card-h">
+        <h3 id="p-card-h" class="visually-hidden" data-i18n="yourCard">Your card</h3>
+        <div id="p-card"></div>
+      </section>
+
+      <aside class="caller card-panel" aria-labelledby="p-caller-h">
+        <h3 id="p-caller-h" data-i18n="caller">Caller</h3>
+        <div id="p-current" class="current empty" role="status" aria-live="polite" aria-atomic="true">—</div>
+        <p id="p-remaining" class="muted"></p>
+        <h4 data-i18n="lastFive">Last five</h4>
+        <ol id="p-last" class="chips"></ol>
+        <h4 data-i18n="allCalls">All calls</h4>
+        <ol id="p-all" class="chips"></ol>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="muted" data-i18n="footer">Free bingo for classrooms, families, churches and communities.</p>
+  </footer>
+</body>
+</html>
